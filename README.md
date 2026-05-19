@@ -63,11 +63,7 @@ uv sync
 
 Variables d'environnement:
 
-```bash
-copy .env.example .env
-```
-
-Puis renseigner `LANGSMITH_API_KEY` dans `.env` si tu veux visualiser les traces dans LangSmith.
+Renseigner `LANGSMITH_API_KEY` dans `.env` pour visualiser les traces dans LangSmith.
 
 Ollama avec Llama 3.2:
 
