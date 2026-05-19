@@ -36,11 +36,12 @@ function stepFromState(state, forcedStep) {
 export default function App() {
   const [patient, setPatient] = useState(initialPatient);
   const [state, setState] = useState(null);
+  const [forcedStep, setForcedStep] = useState(null);
   const [answer, setAnswer] = useState("");
   const [physician, setPhysician] = useState({ treatment: "", plan: "", notes: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const step = stepFromState(state);
+  const step = stepFromState(state, forcedStep);
 
   async function handleStart() {
     setBusy(true);
@@ -48,6 +49,7 @@ export default function App() {
     try {
       const next = await startConsultation(patient);
       setState(next);
+      setForcedStep(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -62,6 +64,7 @@ export default function App() {
     try {
       const next = await resumeConsultation({ thread_id: state.thread_id, answer });
       setState(next);
+      setForcedStep(null);
       setAnswer("");
     } catch (err) {
       setError(err.message);
@@ -82,6 +85,7 @@ export default function App() {
         physician_validated: true,
       });
       setState(next);
+      setForcedStep(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -89,14 +93,25 @@ export default function App() {
     }
   }
 
+  function handleBackClick(event) {
+    const button = event.target.closest("button.secondary");
+    if (!button || !button.textContent.includes("Retour")) return;
+
+    if (step === 2) {
+      setForcedStep(1);
+    } else if (step === 4) {
+      setForcedStep(3);
+    }
+  }
+
   return (
-    <main>
+    <main onClick={handleBackClick}>
       <Header step={step} />
       {error && <div className="error">{error}</div>}
       {step === 1 && <PatientScreen patient={patient} setPatient={setPatient} state={state} onStart={handleStart} busy={busy} />}
       {step === 2 && <QuestionsScreen state={state} answer={answer} setAnswer={setAnswer} onSubmit={submitAnswer} busy={busy} />}
       {step === 3 && <PhysicianScreen state={state} physician={physician} setPhysician={setPhysician} onValidate={validatePhysician} busy={busy} />}
-      {step === 4 && <ReportScreen state={state} onReset={() => { setState(null); setPatient(initialPatient); setPhysician({ treatment: "", plan: "", notes: "" }); }} />}
+      {step === 4 && <ReportScreen state={state} onReset={() => { setState(null); setForcedStep(null); setPatient(initialPatient); setPhysician({ treatment: "", plan: "", notes: "" }); }} />}
     </main>
   );
 }
