@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "medigraph-academic-tools": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "python", "mcp_server/server.py"],
+      "env": {
+        "UV_CACHE_DIR": ".uv-cache"
+      }
+    }
+  }
+}
+
