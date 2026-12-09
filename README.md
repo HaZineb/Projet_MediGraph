@@ -1,176 +1,57 @@
-# MediGraph — système d'orientation clinique académique
+# MediGraph
 
-MediGraph est une application académique multi-agents simulant un workflow clinique encadré par un médecin. Elle ne fournit jamais de diagnostic définitif.
+MediGraph is an academic simulation of a clinical workflow. A React interface and FastAPI backend guide a simulated consultation through intake, a summary, human review, and a final report. I designed and built the project individually in **June 2026** at the **École Marocaine des Sciences de l’Ingénieur (EMSI)**.
 
-Mention obligatoire affichée par le backend et le frontend:
+> This academic prototype does not replace a medical consultation. Use fictional information for demonstrations.
 
-> Ce système ne remplace pas une consultation médicale.
+## Workflow and architecture
 
-## Architecture
-
-```text
-backend/
-  app/
-    graph.py
-    state.py
-    api.py
-    nodes/
-      supervisor.py
-      diagnostic_agent.py
-      physician_review.py
-      report_agent.py
-    tools/
-      patient_tools.py
-      care_tools.py
-      mcp_client.py
-    services/
-      session_store.py
-  requirements.txt
-  langgraph.json
-frontend/
-  src/
-    components/
-    lib/
-mcp_server/
-  server.py
-README.md
+```mermaid
+flowchart LR
+    UI["React interface"] --> API["FastAPI"]
+    API --> S["LangGraph supervisor"]
+    S --> D["Diagnostic agent<br/>Five intake questions and interim care"]
+    D --> H["Human review<br/>Workflow pauses"]
+    H --> R["Report agent<br/>Final report after review"]
+    D -.-> O["Local Ollama model"]
+    R -.-> O
+    R -.-> M["Local red-flag and notice helpers"]
 ```
 
-## Workflow implémenté
+The backend shares consultation state across the graph nodes. The diagnostic agent asks five questions and records an interim recommendation. The consultation pauses for a reviewer to submit a decision before report generation. The report includes the intake summary, the interim recommendation, the review, the red-flag information, and the academic notice. LangChain connects the summary and report steps to Ollama. The backend uses deterministic fallback text when model inference is unavailable. A companion MCP server exposes the same notice and red-flag tools for standalone inspection.
 
-```text
-START
-→ Supervisor
-→ DiagnosticAgent
-→ ask_patient (5 questions)
-→ recommend_interim_care
-→ Supervisor
-→ PhysicianReview
-→ Supervisor
-→ ReportAgent
-→ END
-```
+| Directory | Role |
+| --- | --- |
+| [backend/](backend/) | FastAPI routes, LangGraph workflow, typed consultation state, and agent nodes |
+| [frontend/](frontend/) | React interface and consultation API client |
+| [mcp_server/](mcp_server/) | MCP server that exposes the academic notice and clinical red-flag tools over standard input and output |
 
-Le `MedicalState` partagé contient les champs demandés: `messages`, `next`, `question_count`, `interim_care`, `diagnostic_summary`, `physician_treatment`, `final_report`.
+## Run locally
 
-## Installation
-
-Backend:
+Use Python 3.11, [uv](https://docs.astral.sh/uv/), Node.js with npm, and Ollama for local model inference. From the repository root, install the backend dependencies and pull the default model with Ollama running.
 
 ```bash
 uv sync
-```
-
-Variables d'environnement:
-
-Renseigner `LANGSMITH_API_KEY` dans `.env` pour visualiser les traces dans LangSmith.
-
-Ollama avec Llama 3.2:
-
-```bash
 ollama pull llama3.2
-ollama list
-```
-
-Le backend utilise `llama3.2` par défaut via `langchain-ollama`. Pour changer de modèle:
-
-```bash
-set OLLAMA_MODEL=llama3.2
-```
-
-Frontend:
-
-```bash
-cd frontend
-npm install
-```
-
-## Exécution
-
-API FastAPI:
-
-```bash
 uv run uvicorn backend.app.api:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Ou sur Windows:
-
-```bash
-start_backend.cmd
-```
-
-Frontend React:
+In a second terminal, start the frontend:
 
 ```bash
 cd frontend
-npm run dev
+npm ci
+npm run dev -- --port 5173
 ```
 
-Ou sur Windows depuis la racine:
+Open `http://127.0.0.1:5173` to walk through a simulated consultation. The API documentation is available at `http://127.0.0.1:8000/docs`. Set `OLLAMA_MODEL` if using a different local model. LangSmith tracing is optional. If enabled locally, keep its key in the ignored `.env` file and use fictional inputs.
 
-```bash
-start_frontend.cmd
-```
+### Developer tools
 
-Serveur MCP:
+- **MCP Inspector** — Run `npx -y @modelcontextprotocol/inspector uv run python mcp_server/server.py` from the repository root, then connect and list `academic_safety_notice` and `clinical_red_flags`. The MCP process uses standard input and output and waits for a client.
+- **LangGraph Studio** — From `backend/`, run `uv run langgraph dev --config langgraph.json`.
+- **Windows scripts** — The repository includes launchers for the backend, frontend, MCP Inspector, and LangGraph Studio.
 
-```bash
-uv run python mcp_server\server.py
-```
+## Implementation scope
 
-Important: ce serveur MCP utilise le transport `stdio`. Lance seul dans un terminal, il peut sembler ne rien afficher, car il attend qu'un client MCP communique avec lui. Pour voir une interface et lister les tools, utilise MCP Inspector.
-
-MCP Inspector:
-
-```bash
-npx.cmd -y @modelcontextprotocol/inspector uv run python mcp_server/server.py
-```
-
-Ou sur Windows:
-
-```bash
-start_mcp_inspector.cmd
-```
-
-Dans l'interface Inspector:
-
-1. Cliquer sur `Connect`.
-2. Ouvrir l'onglet `Tools`.
-3. Cliquer sur `List Tools`.
-4. Tester `academic_safety_notice` et `clinical_red_flags`.
-
-LangGraph Studio depuis `backend/`:
-
-```bash
-cd backend
-uv run langgraph dev --config langgraph.json
-```
-
-Ou depuis la racine sur Windows:
-
-```bash
-start_langgraph_studio.cmd
-```
-
-LangSmith:
-
-```env
-LANGSMITH_API_KEY=lsv2_pt_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-
-
-Quand ces variables sont présentes dans `.env`, les appels LangChain/Ollama et les exécutions LangGraph peuvent être tracés dans LangSmith.
-
-## Endpoints
-
-- `POST /sessions/start`
-- `POST /consultation/start`
-- `POST /consultation/resume`
-- `GET /consultation/{thread_id}`
-- `GET /consultation/{thread_id}/report`
-
-## Notes d'implémentation
-
-- Le Diagnostic Agent pose exactement cinq questions via `ask_patient()`.
-- La revue médecin est une interruption Human-in-the-Loop obligatoire avant le rapport final.
-- Le rapport final inclut la synthèse, la recommandation intermédiaire, la validation médecin, les signaux d'alerte MCP et la mention académique obligatoire.
-- La synthèse et le rapport utilisent Ollama `llama3.2` via LangChain. Si Ollama n'est pas disponible, le backend conserve un fallback déterministe pour ne pas bloquer la démonstration.
+The consultation store is in memory. Sessions are cleared when the backend restarts. The project demonstrates orchestration, local inference, and human review in a simulated setting.
