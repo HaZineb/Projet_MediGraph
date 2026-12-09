@@ -15,3 +15,8 @@ frontend/dist/
 backend/.env
 .uv-cache/
 backend/.langgraph_api/
+
+# Local configuration and coursework
+.env.*
+!.env.example
+/Cahier_des_charges_Projet_MultiAgents_Medical.pdf
